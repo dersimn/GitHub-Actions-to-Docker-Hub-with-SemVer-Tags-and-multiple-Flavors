@@ -12,41 +12,22 @@ jobs:
     outputs:
       versions: ${{steps.getdata.outputs.versions }}
     steps:
+      - name: Install semver
+        run: npm install --no-save --no-package-lock semver@7
+
       - name: Get GitHub tags and filter outputs
         id: getdata
-        uses: satackey/action-js-inline@v0.0.2
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
+        uses: actions/github-script@v9
         with:
-          required-packages: semver
           script: |
-            const semver = require('semver')
-            const github = require('@actions/github');
-            const core = require('@actions/core');
-            
-            const octokit = github.getOctokit(process.env.GITHUB_TOKEN)
+            const semver = require('semver');
 
             core.startGroup('Get all GitHub tags');
-            const tags = [];
-            async function *listAllTags() {
-              let i = 1;
-              let tags_page;
-              do {
-                core.debug(`Loop: ${i}`);
-                const response = await octokit.rest.repos.listTags({
-                  owner: github.context.repo.owner,
-                  repo: github.context.repo.repo,
-                  per_page: 100,
-                  page: i++
-                });
-                tags_page = response.data.map(t => t.name);
-                core.debug(`Snippet: ${JSON.stringify(tags_page)}`);
-                yield tags_page;
-              } while (tags_page.length);
-            }
-            for await (const snippet of listAllTags()) {
-              tags.push(...snippet);
-            }
+            const tags = (await github.paginate(github.rest.repos.listTags, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              per_page: 100,
+            })).map(t => t.name);
             core.info(`Tags: ${JSON.stringify(tags)}`);
             core.endGroup();
 
