@@ -57,6 +57,12 @@ jobs:
   trigger-updates:
     name: Trigger update for ${{ matrix.versions }}
     needs: filter-update-tags
+    # An empty matrix is an error, not "zero jobs": `fromJSON('[]')` below
+    # would fail the whole run. The job-level `if` is evaluated before the
+    # matrix is expanded, so with no versions the job is skipped instead.
+    # Comparing against the string '[]' is safe because the output is always
+    # written with JSON.stringify().
+    if: ${{ needs.filter-update-tags.outputs.versions != '[]' }}
     runs-on: ubuntu-latest
     strategy:
       matrix:
